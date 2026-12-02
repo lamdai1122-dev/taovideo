@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceStudio AI — Viết Thoại & Ghép Tiếng Nguyên Bản</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    input[type=range] { -webkit-appearance: none; background: transparent; }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #6366f1;
+      cursor: pointer;
+      margin-top: -6px;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 4px;
+      background: #334155;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0B0F19] text-slate-100 selection:bg-indigo-500 selection:text-white">
+
+  <div class="max-w-3xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- Header siêu gọn 1 dòng -->
+    <header class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-sm">
+          🎙️
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold text-white">VoiceStudio AI • 1 Chạm Ra Clip</h1>
+          <p class="text-[11px] text-slate-400">Up 1 hoặc nhiều clip → Tự viết thoại, lồng giọng Adam & xuất video</p>
+        </div>
+      </div>
+
+      <!-- Vùng miền nhanh -->
+      <div class="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800" id="regionGrid">
+        <button type="button" data-region="south" class="region-chip active px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition cursor-pointer">
+          🌴 Nam
+        </button>
+        <button type="button" data-region="west" class="region-chip px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer">
+          🌾 Tây
+        </button>
+        <button type="button" data-region="north" class="region-chip px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer">
+          🌸 Bắc
+        </button>
+      </div>
+    </header>
+
+    <!-- Báo lỗi dùng chung -->
+    <div id="errorBox" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">
+      <span id="errorText"></span>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- KHU VỰC CHÍNH: CHỌN CLIP LÀ TỰ ĐỘNG CHẠY TẤT CẢ           -->
+    <!-- ========================================================= -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+      <!-- Ghi chú ngắn (không bắt buộc) -->
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input
+          type="text"
+          id="productPromptInput"
+          inputmode="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Ghi chú nhanh tên/giá món đồ nếu muốn (không bắt buộc)..."
+          class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-xs sm:text-sm text-slate-100 placeholder-slate-500"
+        />
+        <select id="affAngleSelect" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 outline-none">
+          <option value="casual_share" selected>🗣️ Tâm sự xài thật (Dân dã)</option>
+          <option value="hook_review">🔥 Mở đầu cuốn + Review thật</option>
+          <option value="problem_solve">💡 Gỡ rối nỗi khổ hằng ngày</option>
+          <option value="deal_hunter">⚡ Báo giá hời / Săn Deal</option>
+        </select>
+      </div>
+
+      <!-- Ô Up Clip Duy Nhất (Hỗ trợ chọn 1 hoặc nhiều clip nối tiếp) -->
+      <div>
+        <input type="file" id="productMediaInput" accept="video/*,image/*" multiple class="hidden" />
+        <label for="productMediaInput" id="mediaDropzone" class="min-h-[135px] rounded-2xl border-2 border-dashed border-indigo-500/50 hover:border-indigo-400 bg-slate-950 p-4 flex flex-col items-center justify-center text-center cursor-pointer transition">
+          <div id="mediaPlaceholder" class="flex flex-col items-center">
+            <span class="text-3xl mb-1.5">🎬</span>
+            <span class="text-sm font-extrabold text-white">Chạm Để Chọn 1 Hoặc Nhiều Clip Sản Phẩm</span>
+            <span class="text-xs text-slate-400 mt-1">Chọn nhiều clip ngắn sẽ tự nối tiếp liền mạch • Tự viết thoại, thu giọng Adam & tạo Caption TikTok</span>
+          </div>
+
+          <div id="mediaProcessingBox" class="hidden flex flex-col items-center py-2">
+            <span class="text-xs font-bold text-indigo-400 animate-pulse">Đang đọc & ghép danh sách clip gốc...</span>
+          </div>
+
+          <div id="mediaPreviewBox" class="hidden w-full flex flex-col items-center">
+            <img id="imagePreview" class="hidden max-h-20 rounded-lg object-contain" alt="Preview" />
+            <div id="framesFilmstrip" class="hidden grid grid-cols-4 gap-1.5 w-full max-w-md"></div>
+            <span id="mediaMetaBadge" class="hidden mt-1.5 text-xs font-bold text-emerald-400"></span>
+            <div class="flex items-center gap-2 mt-1.5">
+              <span id="mediaFileName" class="text-xs text-slate-400 truncate max-w-[180px]">clip.mp4</span>
+              <button type="button" id="rerunAutoBtn" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">↻ Chạy Lại Tự Động</button>
+              <button type="button" id="removeMediaBtn" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-400 text-[11px] font-bold">Xóa</button>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <!-- Thanh tiến trình tự động 1 bước -->
+      <div id="autoPipelineBox" class="hidden p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span id="autoStepLabel" class="font-bold text-indigo-300">⏳ Bước 1/3: AI đang xem clip & viết lời thoại dân dã...</span>
+          <span id="autoStepPct" class="font-mono font-extrabold text-indigo-400">20%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="autoStepBar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 20%"></div>
+        </div>
+      </div>
+
+      <!-- 2. Chọn nhanh sắc thái giọng Adam -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span class="text-[11px] font-bold text-slate-400">🎭 Sắc thái giọng Adam:</span>
+        <div class="inline-flex flex-wrap gap-1.5" id="voiceToneGrid">
+          <button type="button" data-tone="casual" class="tone-chip active px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition cursor-pointer">
+            🗣️ Tâm sự nhỏ nhẹ
+          </button>
+          <button type="button" data-tone="energetic" class="tone-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-950 border border-slate-800 text-slate-300 hover:border-slate-700 transition cursor-pointer">
+            ⚡ Hào hứng săn deal
+          </button>
+          <button type="button" data-tone="funny" class="tone-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-950 border border-slate-800 text-slate-300 hover:border-slate-700 transition cursor-pointer">
+            😂 Hài hước bắt trend
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- KẾT QUẢ CLIP THÀNH PHẨM & CAPTION TIKTOK CHUẨN SEO        -->
+    <!-- ========================================================= -->
+    <section id="quickMuxSection" class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-emerald-400">🎞️ Clip Thành Phẩm Đã Lồng Giọng Adam</h2>
+          <p id="muxVideoMeta" class="text-[11px] text-slate-400">Giữ nguyên độ nét gốc 60fps • Không nén giảm chất lượng</p>
+        </div>
+        <span id="muxAudioStatus" class="text-[11px] font-bold text-slate-300">Chờ chọn clip...</span>
+      </div>
+
+      <div id="muxPreviewWrapper" class="hidden space-y-3">
+        <div class="rounded-xl overflow-hidden bg-black border border-slate-800 flex items-center justify-center max-h-[380px]">
+          <video id="muxVideoPlayer" playsinline webkit-playsinline controls class="max-h-[380px] w-auto max-w-full object-contain"></video>
+        </div>
+        <audio id="muxAudioPlayer" playsinline preload="auto" class="hidden"></audio>
+
+        <!-- Tiến trình xuất MP4 -->
+        <div id="muxExportBox" class="hidden p-3 rounded-xl bg-slate-950 border border-emerald-500/40 space-y-2 text-xs">
+          <div class="flex justify-between">
+            <span id="muxExportStatus" class="text-emerald-300 font-bold">Đang đóng gói file video nguyên bản...</span>
+            <span id="muxExportPct" class="font-mono text-emerald-400 font-extrabold">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="muxExportBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" id="muxTestPlayBtn" class="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm cursor-pointer">
+            ▶ Nghe & Xem Thử Clip
+          </button>
+          <a id="muxFinalDownloadBtn" href="#" download="Clip-Giong-Adam.mp4" class="hidden py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm text-center">
+            ⬇ TẢI CLIP VỀ MÁY NGAY
+          </a>
+          <button type="button" id="muxRenderDownloadBtn" class="py-3 px-4 rounded-xl bg-emerald-600/20 border border-emerald-500/40 hover:bg-emerald-600/30 text-emerald-300 font-bold text-xs sm:text-sm cursor-pointer">
+            ⚡ Xuất Lại File Video
+          </button>
+        </div>
+
+        <!-- 1. Khung Caption & Hashtag TikTok chuẩn SEO -->
+        <div id="tiktokSeoBox" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-400">🏷️ Caption & Hashtag TikTok Chuẩn SEO</span>
+            <button type="button" id="copyCaptionBtn" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold cursor-pointer">
+              📋 Copy Caption
+            </button>
+          </div>
+          <textarea
+            id="tiktokCaptionOutput"
+            rows="2"
+            readonly
+            class="w-full p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 leading-relaxed resize-none outline-none"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Khung chỉnh sửa nâng cao (thu gọn sẵn cho gọn mắt) -->
+      <details class="pt-2 border-t border-slate-800 text-xs">
+        <summary class="cursor-pointer font-bold text-slate-400 hover:text-slate-200 select-none">
+          ⚙️ Chỉnh sửa lời thoại, giọng đọc hoặc tùy chọn nâng cao
+        </summary>
+        <div class="mt-3 space-y-3">
+          <!-- Danh sách 3 kịch bản gợi ý nếu muốn đổi -->
+          <div id="affResultContainer" class="hidden space-y-2">
+            <div class="text-[11px] font-bold text-indigo-400">Đổi sang kịch bản khác:</div>
+            <div id="affScriptsList" class="space-y-2"></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>Lời thoại AI đã viết (có thể sửa trực tiếp):</span>
+              <span><strong id="wordCount" class="text-slate-200">0</strong> từ • <strong id="estDuration" class="text-indigo-400">0s</strong></span>
+            </div>
+            <textarea
+              id="textInput"
+              rows="3"
+              inputmode="text"
+              spellcheck="false"
+              placeholder="Lời thoại tự động hiện ở đây..."
+              class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none resize-none text-xs sm:text-sm leading-relaxed text-slate-100"
+            ></textarea>
+          </div>
+
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5" id="aiVoiceGrid"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-slate-400">Nhịp đọc tự nhiên</span>
+                <span id="aiRateVal" class="font-bold text-indigo-400">1.08x</span>
+              </div>
+              <input id="aiRateSlider" type="range" min="0.85" max="1.35" step="0.02" value="1.08" class="w-full">
+            </div>
+
+            <div class="flex items-center justify-between bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
+              <span class="text-xs text-slate-200">🔊 Ấm giọng tự nhiên</span>
+              <input type="checkbox" id="dspToggle" checked class="w-4 h-4 accent-indigo-600 cursor-pointer">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+            <label class="flex items-center gap-2 text-slate-200 cursor-pointer">
+              <input type="checkbox" id="muxKeepOrigAudio" class="rounded accent-emerald-500">
+              <span>Giữ tiếng gốc 15%</span>
+            </label>
+            <label class="flex items-center gap-2 text-slate-200 cursor-pointer">
+              <input type="checkbox" id="muxLoopVideoToVoice" checked class="rounded accent-emerald-500">
+              <span>Lặp clip khớp tiếng</span>
+            </label>
+            <select id="muxBitrateSelect" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-emerald-400 font-bold outline-none">
+              <option value="auto_match" selected>Khớp Gốc (~37MB)</option>
+              <option value="14000000">Nét Cao (14 Mbps)</option>
+              <option value="9000000">Chuẩn TikTok (9 Mbps)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="playBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer">
+              <span id="playBtnText">▶ Đọc Lại Giọng Adam & Cập Nhật Clip</span>
+            </button>
+            <button id="downloadBtn" type="button" disabled class="px-3.5 py-2 rounded-xl bg-slate-800 text-emerald-400 font-bold text-xs disabled:opacity-40 cursor-pointer">
+              ⬇ Tải Riêng Tiếng .WAV
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <!-- Các phần tử giữ tương thích -->
+      <audio id="aiAudioPlayer" playsinline preload="auto" class="hidden"></audio>
+      <div class="hidden">
+        <span id="statusBadge">Sẵn sàng</span>
+        <span id="muxVideoLabel"></span>
+        <select id="affDurationSelect"><option value="auto_video" selected>auto</option></select>
+        <button id="pauseBtn"></button>
+        <button id="stopBtn"></button>
+        <button id="generateAffBtn"><span id="generateAffBtnText"></span></button>
+        <button id="closeAffResultBtn"></button>
+        <div id="tapToPlayBox"><button id="manualPlayBtn"></button></div>
+        <input type="file" id="muxVideoInput" />
+        <input type="file" id="muxAudioInput" />
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const apiKey = "";
+
+    const state = {
+      selectedRegion: 'south',
+      selectedTone: 'casual',
+      selectedAiVoice: 'Charon',
+      selectedAiDisplayName: 'Adam',
+      dspEnabled: true,
+      currentAudioUrl: null,
+      currentWavBlob: null,
+      currentRawPcmBase64: null,
+      currentRawSampleRate: 24000,
+      isPlaying: false,
+      uploadedMedia: null,
+      audioUnlocked: false,
+      sharedAudioCtx: null,
+      isAutoRunning: false
+    };
+
+    const aiVoices = [
+      { id: 'Charon', name: 'Adam', desc: 'Nam thật' },
+      { id: 'Puck', name: 'Minh Khôi', desc: 'Nam trẻ' },
+      { id: 'Fenrir', name: 'Quốc Bảo', desc: 'Nam trầm' },
+      { id: 'Kore', name: 'Hà My', desc: 'Nữ chuẩn' },
+      { id: 'Aoede', name: 'Thảo Nguyên', desc: 'Nữ dịu' },
+      { id: 'Zephyr', name: 'Lan Anh', desc: 'Nữ sáng' }
+    ];
+
+    const regionPrompts = {
+      south: "BẮT BUỘC nói bằng giọng đàn ông MIỀN NAM SÀI GÒN đời thật (như anh bạn người Sài Gòn đang ngồi cà phê nói chuyện trực tiếp trước micro, nhả chữ tự nhiên, có độ ấm, hơi thở và ngắt nghỉ đời thường, tuyệt đối không đọc kiểu robot phát thanh viên hay giọng miền Bắc).",
+      west: "BẮT BUỘC nói bằng giọng đàn ông MIỀN TÂY NAM BỘ đời thật (giọng Cần Thơ / Bến Tre mộc mạc, chân chất, gần gũi như bà con hàng xóm kể chuyện, luyến láy tự nhiên, tuyệt đối không nói giọng miền Bắc).",
+      north: "Nói bằng giọng đàn ông MIỀN BẮC (Hà Nội) đời thật, trò chuyện tự nhiên, gần gũi như người dùng thật chia sẻ kinh nghiệm, không đọc kiểu máy móc."
+    };
+
+    const tonePrompts = {
+      casual: "Sắc thái TÂM SỰ NHỎ NHẸ: Giọng ấm áp, thủ thỉ gần gũi như anh em/bạn bè ngồi kể chuyện thật lòng, không hối thúc, tạo độ tin cậy cao.",
+      energetic: "Sắc thái HÀO HỨNG SĂN DEAL: Giọng tươi tỉnh, nhịp nhanh gọn dứt khoát hơn một chút, nhấn mạnh sự bất ngờ khi gặp món đồ giá hời, kích thích người xem bấm giỏ hàng.",
+      funny: "Sắc thái HÀI HƯỚC BẮT TREND: Giọng dí dỏm, hơi tưng tửng vui vẻ như đang trêu đùa với người xem, nhấn nhá duyên dáng ở câu mở đầu."
+    };
+
+    // DOM refs
+    const textInput = document.getElementById('textInput');
+    const wordCount = document.getElementById('wordCount');
+    const estDuration = document.getElementById('estDuration');
+    const playBtn = document.getElementById('playBtn');
+    const playBtnText = document.getElementById('playBtnText');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const aiAudioPlayer = document.getElementById('aiAudioPlayer');
+    const errorBox = document.getElementById('errorBox');
+    const errorText = document.getElementById('errorText');
+    const aiRateSlider = document.getElementById('aiRateSlider');
+    const dspToggle = document.getElementById('dspToggle');
+
+    const productMediaInput = document.getElementById('productMediaInput');
+    const mediaPlaceholder = document.getElementById('mediaPlaceholder');
+    const mediaProcessingBox = document.getElementById('mediaProcessingBox');
+    const mediaPreviewBox = document.getElementById('mediaPreviewBox');
+    const imagePreview = document.getElementById('imagePreview');
+    const framesFilmstrip = document.getElementById('framesFilmstrip');
+    const mediaMetaBadge = document.getElementById('mediaMetaBadge');
+    const mediaFileName = document.getElementById('mediaFileName');
+    const productPromptInput = document.getElementById('productPromptInput');
+    const affAngleSelect = document.getElementById('affAngleSelect');
+    const affResultContainer = document.getElementById('affResultContainer');
+    const affScriptsList = document.getElementById('affScriptsList');
+
+    const autoPipelineBox = document.getElementById('autoPipelineBox');
+    const autoStepLabel = document.getElementById('autoStepLabel');
+    const autoStepPct = document.getElementById('autoStepPct');
+    const autoStepBar = document.getElementById('autoStepBar');
+
+    const tiktokSeoBox = document.getElementById('tiktokSeoBox');
+    const tiktokCaptionOutput = document.getElementById('tiktokCaptionOutput');
+    const copyCaptionBtn = document.getElementById('copyCaptionBtn');
+
+    const muxVideoMeta = document.getElementById('muxVideoMeta');
+    const muxAudioStatus = document.getElementById('muxAudioStatus');
+    const muxKeepOrigAudio = document.getElementById('muxKeepOrigAudio');
+    const muxLoopVideoToVoice = document.getElementById('muxLoopVideoToVoice');
+    const muxBitrateSelect = document.getElementById('muxBitrateSelect');
+    const muxPreviewWrapper = document.getElementById('muxPreviewWrapper');
+    const muxVideoPlayer = document.getElementById('muxVideoPlayer');
+    const muxAudioPlayer = document.getElementById('muxAudioPlayer');
+    const muxTestPlayBtn = document.getElementById('muxTestPlayBtn');
+    const muxRenderDownloadBtn = document.getElementById('muxRenderDownloadBtn');
+    const muxExportBox = document.getElementById('muxExportBox');
+    const muxExportStatus = document.getElementById('muxExportStatus');
+    const muxExportPct = document.getElementById('muxExportPct');
+    const muxExportBar = document.getElementById('muxExportBar');
+    const muxFinalDownloadBtn = document.getElementById('muxFinalDownloadBtn');
+
+    // Danh sách nhiều clip nối tiếp (Multi-Clip Stitch)
+    let muxClips = []; // [{ url, size, duration, width, height, name }]
+    let muxTotalVideoDuration = 0;
+    let muxTotalVideoSizeBytes = 0;
+    let muxPreviewClipIdx = 0;
+    let muxAudioBlob = null;
+    let muxAudioUrl = null;
+    let muxRenderedVideoUrl = null;
+    let isMuxPreviewPlaying = false;
+
+    function unlockAudioOnGesture() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!state.sharedAudioCtx && AudioCtx) state.sharedAudioCtx = new AudioCtx();
+        if (state.sharedAudioCtx && state.sharedAudioCtx.state === 'suspended') state.sharedAudioCtx.resume();
+        state.audioUnlocked = true;
+      } catch (e) {}
+    }
+
+    function showError(msg) {
+      errorText.textContent = msg;
+      errorBox.classList.remove('hidden');
+    }
+
+    function clearError() {
+      errorBox.classList.add('hidden');
+    }
+
+    function setAutoProgress(pct, label) {
+      autoPipelineBox.classList.remove('hidden');
+      autoStepPct.textContent = `${pct}%`;
+      autoStepBar.style.width = `${pct}%`;
+      autoStepLabel.textContent = label;
+    }
+
+    function updateStats() {
+      const text = textInput.value.trim();
+      const words = text ? text.split(/\s+/).length : 0;
+      wordCount.textContent = words;
+      const rate = parseFloat(aiRateSlider.value) || 1.08;
+      estDuration.textContent = `${Math.ceil((words / 2.75) / rate)}s`;
+    }
+
+    function renderAiVoiceGrid() {
+      const grid = document.getElementById('aiVoiceGrid');
+      grid.innerHTML = '';
+      aiVoices.forEach(v => {
+        const isSelected = state.selectedAiVoice === v.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-2 rounded-xl border text-left transition cursor-pointer ${
+          isSelected
+            ? 'bg-indigo-600/20 border-indigo-500 text-white'
+            : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+        }`;
+        btn.innerHTML = `<div class="text-[11px] font-bold truncate">${v.name}</div><div class="text-[9px] text-slate-400 truncate">${v.desc}</div>`;
+        btn.addEventListener('click', () => {
+          state.selectedAiVoice = v.id;
+          state.selectedAiDisplayName = v.name;
+          renderAiVoiceGrid();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    document.querySelectorAll('.region-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.region-chip').forEach(b => {
+          b.classList.remove('active', 'bg-indigo-600', 'text-white', 'font-bold');
+          b.classList.add('text-slate-400', 'font-medium');
+        });
+        btn.classList.add('active', 'bg-indigo-600', 'text-white', 'font-bold');
+        btn.classList.remove('text-slate-400', 'font-medium');
+        state.selectedRegion = btn.dataset.region;
+      });
+    });
+
+    document.querySelectorAll('.tone-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tone-chip').forEach(b => {
+          b.classList.remove('active', 'bg-indigo-600', 'text-white', 'font-bold');
+          b.classList.add('bg-slate-950', 'border', 'border-slate-800', 'text-slate-300', 'font-medium');
+        });
+        btn.classList.add('active', 'bg-indigo-600', 'text-white', 'font-bold');
+        btn.classList.remove('bg-slate-950', 'border', 'border-slate-800', 'text-slate-300', 'font-medium');
+        state.selectedTone = btn.dataset.tone;
+        if (state.currentRawPcmBase64) {
+          generateHumanLikeVoice(false).then(() => {
+            if (muxClips.length > 0 && muxAudioBlob) renderMuxedVideo(true);
+          }).catch(() => {});
+        }
+      });
+    });
+
+    copyCaptionBtn.addEventListener('click', () => {
+      if (!tiktokCaptionOutput.value) return;
+      tiktokCaptionOutput.select();
+      tiktokCaptionOutput.setSelectionRange(0, 99999);
+      document.execCommand('copy');
+      const oldText = copyCaptionBtn.textContent;
+      copyCaptionBtn.textContent = '✅ Đã Copy!';
+      setTimeout(() => { copyCaptionBtn.textContent = oldText; }, 1800);
+    });
+
+    function allowSpaceTyping(el) {
+      if (!el) return;
+      el.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.key === ' ') e.stopPropagation();
+      }, true);
+    }
+    allowSpaceTyping(productPromptInput);
+    allowSpaceTyping(textInput);
+
+    // =========================================================
+    // 1. ĐỌC 1 HOẶC NHIỀU CLIP & CHẠY QUY TRÌNH TỰ ĐỘNG 1 BƯỚC
+    // =========================================================
+    function clearMuxClips() {
+      muxClips.forEach(c => { try { URL.revokeObjectURL(c.url); } catch (e) {} });
+      muxClips = [];
+      muxTotalVideoDuration = 0;
+      muxTotalVideoSizeBytes = 0;
+      muxPreviewClipIdx = 0;
+    }
+
+    async function setVideosForMux(videoFiles) {
+      clearMuxClips();
+      for (const file of videoFiles) {
+        const url = URL.createObjectURL(file);
+        const meta = await new Promise((res, rej) => {
+          const v = document.createElement('video');
+          v.src = url;
+          v.preload = 'metadata';
+          v.onloadedmetadata = () => res({
+            duration: v.duration || 3,
+            width: v.videoWidth || 1080,
+            height: v.videoHeight || 1920
+          });
+          v.onerror = () => rej(new Error(`Không đọc được clip ${file.name}`));
+        });
+        muxClips.push({
+          url,
+          size: file.size || 0,
+          duration: meta.duration,
+          width: meta.width,
+          height: meta.height,
+          name: file.name
+        });
+        muxTotalVideoDuration += meta.duration;
+        muxTotalVideoSizeBytes += (file.size || 0);
+      }
+
+      if (muxClips.length > 0) {
+        muxPreviewClipIdx = 0;
+        muxVideoPlayer.src = muxClips[0].url;
+        muxVideoPlayer.load();
+        muxPreviewWrapper.classList.remove('hidden');
+        muxFinalDownloadBtn.classList.add('hidden');
+        const sizeMb = (muxTotalVideoSizeBytes / (1024 * 1024)).toFixed(1);
+        const clipCountLabel = muxClips.length > 1 ? `${muxClips.length} clip nối tiếp` : 'Clip gốc';
+        muxVideoMeta.textContent = `${clipCountLabel}: ${muxClips[0].width}x${muxClips[0].height} • Tổng ${muxTotalVideoDuration.toFixed(1)}s • ${sizeMb} MB`;
+      }
+    }
+
+    async function extractFramesFromVideo(file, maxFrames = 4) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const video = document.createElement('video');
+        video.src = url;
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'auto';
+
+        video.onloadedmetadata = async () => {
+          const duration = video.duration || 3;
+          const totalFrames = Math.min(maxFrames, Math.max(2, Math.ceil(duration / 3)));
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          const scale = Math.min(1, 360 / Math.max(video.videoWidth, video.videoHeight));
+          canvas.width = Math.max(160, Math.round(video.videoWidth * scale));
+          canvas.height = Math.max(160, Math.round(video.videoHeight * scale));
+
+          const frames = [];
+          for (let i = 0; i < totalFrames; i++) {
+            const t = Math.min(duration - 0.1, Math.max(0.05, (duration / (totalFrames + 1)) * (i + 1)));
+            await new Promise(res => {
+              video.onseeked = () => {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                frames.push({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg', previewUrl: dataUrl });
+                res();
+              };
+              video.currentTime = t;
+            });
+          }
+          URL.revokeObjectURL(url);
+          resolve({ frames, duration, width: video.videoWidth, height: video.videoHeight });
+        };
+        video.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('Không đọc được file video này.'));
+        };
+      });
+    }
+
+    async function handleMediaUpload(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+      clearError();
+      unlockAudioOnGesture();
+      mediaPlaceholder.classList.add('hidden');
+      mediaPreviewBox.classList.add('hidden');
+      mediaProcessingBox.classList.remove('hidden');
+
+      try {
+        const videoFiles = files.filter(f => f.type.startsWith('video/'));
+        if (videoFiles.length > 0) {
+          await setVideosForMux(videoFiles);
+          let allFrames = [];
+          const perClipFrames = Math.max(2, Math.floor(6 / videoFiles.length));
+          for (const vf of videoFiles) {
+            const { frames } = await extractFramesFromVideo(vf, perClipFrames);
+            allFrames = allFrames.concat(frames);
+          }
+          allFrames = allFrames.slice(0, 6);
+
+          state.uploadedMedia = {
+            type: 'video',
+            name: videoFiles.length > 1 ? `${videoFiles.length} clip nối tiếp` : videoFiles[0].name,
+            duration: muxTotalVideoDuration,
+            frames: allFrames
+          };
+          framesFilmstrip.innerHTML = '';
+          allFrames.slice(0, 4).forEach(f => {
+            const img = document.createElement('img');
+            img.src = f.previewUrl;
+            img.className = 'w-full h-14 object-cover rounded-lg border border-slate-700';
+            framesFilmstrip.appendChild(img);
+          });
+          imagePreview.classList.add('hidden');
+          framesFilmstrip.classList.remove('hidden');
+          mediaMetaBadge.textContent = videoFiles.length > 1
+            ? `Đã nối ${videoFiles.length} clip (${muxTotalVideoDuration.toFixed(1)}s)`
+            : `Đã nạp clip ${muxTotalVideoDuration.toFixed(1)}s`;
+          mediaMetaBadge.classList.remove('hidden');
+          mediaFileName.textContent = state.uploadedMedia.name;
+        } else if (files[0].type.startsWith('image/')) {
+          const file = files[0];
+          const dataUrl = await new Promise((res, rej) => {
+            const reader = new FileReader();
+            reader.onload = () => res(reader.result);
+            reader.onerror = rej;
+            reader.readAsDataURL(file);
+          });
+          state.uploadedMedia = {
+            type: 'image',
+            name: file.name,
+            duration: 15,
+            frames: [{ base64: dataUrl.split(',')[1], mimeType: file.type, previewUrl: dataUrl }]
+          };
+          imagePreview.src = dataUrl;
+          imagePreview.classList.remove('hidden');
+          framesFilmstrip.classList.add('hidden');
+          mediaMetaBadge.classList.add('hidden');
+          mediaFileName.textContent = file.name;
+        }
+
+        mediaProcessingBox.classList.add('hidden');
+        mediaPreviewBox.classList.remove('hidden');
+
+        // Tự động chạy trọn gói 3 bước ngay khi nạp clip xong
+        await runFullAutoPipeline();
+      } catch (err) {
+        mediaProcessingBox.classList.add('hidden');
+        mediaPlaceholder.classList.remove('hidden');
+        showError(err.message || 'Lỗi đọc file.');
+      }
+    }
+
+    productMediaInput.addEventListener('change', (e) => {
+      if (e.target.files?.length > 0) handleMediaUpload(e.target.files);
+    });
+
+    document.getElementById('rerunAutoBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      unlockAudioOnGesture();
+      runFullAutoPipeline();
+    });
+
+    document.getElementById('removeMediaBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      state.uploadedMedia = null;
+      clearMuxClips();
+      productMediaInput.value = '';
+      mediaPreviewBox.classList.add('hidden');
+      mediaPlaceholder.classList.remove('hidden');
+      autoPipelineBox.classList.add('hidden');
+      tiktokSeoBox.classList.add('hidden');
+    });
+
+    // =========================================================
+    // 2. QUY TRÌNH TỰ ĐỘNG 3 BƯỚC: VIẾT THOẠI + SEO -> THU ADAM -> XUẤT CLIP
+    // =========================================================
+    async function runFullAutoPipeline() {
+      if (state.isAutoRunning) return;
+      state.isAutoRunning = true;
+      clearError();
+
+      try {
+        // BƯỚC 1: AI VIẾT LỜI THOẠI DÂN DÃ + CAPTION TIKTOK CHUẨN SEO
+        setAutoProgress(25, '⏳ Bước 1/3: AI đang xem clip, viết thoại dân dã & Caption TikTok...');
+        const aiResult = await generateNaturalScripts();
+        if (aiResult.scripts && aiResult.scripts.length > 0) {
+          renderScriptsList(aiResult.scripts);
+          textInput.value = aiResult.scripts[0].script;
+          updateStats();
+        }
+        if (aiResult.tiktokCaption) {
+          tiktokCaptionOutput.value = aiResult.tiktokCaption;
+          tiktokSeoBox.classList.remove('hidden');
+        }
+
+        // BƯỚC 2: THU GIỌNG ADAM NHƯ NGƯỜI THẬT
+        setAutoProgress(60, `⏳ Bước 2/3: Đang thu giọng ${state.selectedAiDisplayName} tự nhiên như người thật...`);
+        await generateHumanLikeVoice(false);
+
+        // BƯỚC 3: GHÉP THẲNG VÀO CLIP GỐC & ĐÓNG GÓI FILE TẢI VỀ
+        if (muxClips.length > 0 && muxAudioBlob) {
+          setAutoProgress(85, '⏳ Bước 3/3: Đang ghép tiếng vào clip gốc nguyên bản...');
+          await renderMuxedVideo(true);
+        }
+
+        setAutoProgress(100, '✅ Hoàn tất! Clip lồng giọng Adam & Caption TikTok đã sẵn sàng.');
+      } catch (err) {
+        showError(err.message || 'Có lỗi trong quá trình tự động tạo clip.');
+        autoPipelineBox.classList.add('hidden');
+      } finally {
+        state.isAutoRunning = false;
+      }
+    }
+
+    async function generateNaturalScripts() {
+      const promptDesc = productPromptInput.value.trim();
+      const angle = affAngleSelect.value;
+
+      if (!promptDesc && !state.uploadedMedia) {
+        throw new Error('Vui lòng chọn clip sản phẩm hoặc nhập ghi chú.');
+      }
+
+      const clipSeconds = state.uploadedMedia?.duration ? Math.max(5, Math.round(state.uploadedMedia.duration)) : 15;
+      const targetWords = Math.max(15, Math.round(clipSeconds * 2.5));
+
+      const regionStyle = {
+        south: "Văn phong MIỀN NAM SÀI GÒN dân dã, đời thường như anh em bạn bè ngồi chỉ đồ cho nhau xài (dùng tự nhiên: 'nói thiệt chớ', 'xài êm ru', 'hốt liền đi mấy ông', 'ưng cái bụng ghê', 'đáng đồng tiền').",
+        west: "Văn phong MIỀN TÂY NAM BỘ chân chất, mộc mạc như bà con hàng xóm kể chuyện (dùng tự nhiên: 'tui nói thiệt', 'xài ngon lành cành đào', 'bà con mình', 'hết sảy con bà bảy', 'rẻ rề à').",
+        north: "Văn phong MIỀN BẮC gần gũi, chân thật như người dùng thật chia sẻ kinh nghiệm (dùng tự nhiên: 'nói thật với các bác', 'dùng sướng cực kỳ', 'múc ngay kẻo lỡ', 'đáng tiền lắm luôn')."
+      }[state.selectedRegion];
+
+      const angleGuide = {
+        casual_share: "Tâm sự thật lòng kiểu mua về xài thử thấy ngon quá nên quay lại chia sẻ cho mọi người, không văn vở quảng cáo.",
+        hook_review: "Câu đầu mở màn cuốn hút ngay 2 giây đầu, sau đó review chân thật điểm ngon nhất của sản phẩm.",
+        problem_solve: "Nêu đúng nỗi bất tiện hằng ngày rồi chỉ ra món này giải quyết gọn ơ ra sao.",
+        deal_hunter: "Báo tin giá đang hời bất ngờ, nhấn mạnh độ ngon-bổ-rẻ so với tầm giá."
+      }[angle];
+
+      const systemInstruction = `Bạn là một người sáng tạo nội dung TikTok đời thường, nói chuyện mộc mạc, chân thật như người thật ngoài đời chứ không phải MC hay người đọc quảng cáo.
+YÊU CẦU BẮT BUỘC:
+1. ${regionStyle}
+2. Phong cách: ${angleGuide}
+3. Độ dài lời thoại: Khoảng ${targetWords} từ (vừa khít clip ${clipSeconds} giây).
+4. Viết câu ngắn gọn, có dấu phẩy và dấu chấm ngắt nhịp thở tự nhiên để AI đọc nghe như người thật đang trò chuyện. Tuyệt đối KHÔNG dùng emoji hay từ ngữ sáo rỗng kiểu quảng cáo truyền hình trong lời thoại.
+5. Tạo thêm 1 đoạn "tiktokCaption" gồm 1-2 câu mô tả ngắn gọn tự nhiên kèm 5-6 hashtag ngách chuẩn SEO TikTok Việt Nam (ví dụ: #reviewthat #giadungthongminh #gocsetup #tiktokshop...).
+6. Trả về đúng JSON: {"tiktokCaption": "Mô tả + #hashtag", "scripts": [{"title": "Tên ngắn", "script": "Lời thoại đọc liền mạch"}]}`;
+
+      const userParts = [{
+        text: `Hãy quan sát kỹ sản phẩm trong hình/video${promptDesc ? ` (Ghi chú thêm: "${promptDesc}")` : ''} và viết 3 lời thoại lồng tiếng thật tự nhiên kèm Caption TikTok chuẩn SEO.`
+      }];
+
+      if (state.uploadedMedia?.frames) {
+        state.uploadedMedia.frames.forEach(f => {
+          userParts.push({ inlineData: { mimeType: f.mimeType, data: f.base64 } });
+        });
+      }
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: userParts }],
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                tiktokCaption: { type: "STRING" },
+                scripts: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      title: { type: "STRING" },
+                      script: { type: "STRING" }
+                    },
+                    required: ["title", "script"]
+                  }
+                }
+              },
+              required: ["tiktokCaption", "scripts"]
+            }
+          }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Lỗi tạo kịch bản.');
+      const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parsed = JSON.parse(rawJson);
+      return {
+        tiktokCaption: parsed.tiktokCaption || '',
+        scripts: parsed.scripts || []
+      };
+    }
+
+    function renderScriptsList(scripts) {
+      affScriptsList.innerHTML = '';
+      scripts.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-indigo-400">Phương án ${idx + 1}: ${item.title}</span>
+            <button type="button" class="use-script-btn px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold cursor-pointer">Dùng câu này</button>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">${item.script}</p>
+        `;
+        card.querySelector('.use-script-btn').addEventListener('click', async () => {
+          textInput.value = item.script;
+          updateStats();
+          await generateHumanLikeVoice(true);
+        });
+        affScriptsList.appendChild(card);
+      });
+      affResultContainer.classList.remove('hidden');
+    }
+
+    // =========================================================
+    // 3. TẠO GIỌNG ADAM TỰ NHIÊN NHƯ NGƯỜI THẬT & ĐỒNG BỘ WAV
+    // =========================================================
+    function base64ToUint8Array(base64) {
+      const binaryString = atob(base64);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+      return bytes;
+    }
+
+    function float32ToWavBlob(float32Samples, sampleRate) {
+      const numSamples = float32Samples.length;
+      const byteLength = numSamples * 2;
+      const buffer = new ArrayBuffer(44 + byteLength);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + byteLength, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, byteLength, true);
+
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++, offset += 2) {
+        const s = Math.max(-1, Math.min(1, float32Samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    async function renderProcessedWavFromPcm(base64Pcm, sampleRate, speedRate, warmTone) {
+      const pcmBytes = base64ToUint8Array(base64Pcm);
+      const int16 = new Int16Array(pcmBytes.buffer, pcmBytes.byteOffset, Math.floor(pcmBytes.byteLength / 2));
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
+
+      const outRate = 44100;
+      const targetFrames = Math.max(1, Math.ceil(((float32.length / sampleRate) / speedRate) * outRate));
+      const offlineCtx = new OfflineAudioContext(1, targetFrames, outRate);
+
+      const srcBuffer = offlineCtx.createBuffer(1, float32.length, sampleRate);
+      srcBuffer.copyToChannel(float32, 0);
+
+      const srcNode = offlineCtx.createBufferSource();
+      srcNode.buffer = srcBuffer;
+      srcNode.playbackRate.value = speedRate;
+
+      let lastNode = srcNode;
+      if (warmTone) {
+        const lowWarmth = offlineCtx.createBiquadFilter();
+        lowWarmth.type = 'lowshelf';
+        lowWarmth.frequency.value = 185;
+        lowWarmth.gain.value = 3.2;
+
+        const presence = offlineCtx.createBiquadFilter();
+        presence.type = 'peaking';
+        presence.frequency.value = 2800;
+        presence.Q.value = 1.1;
+        presence.gain.value = 1.8;
+
+        lastNode.connect(lowWarmth);
+        lowWarmth.connect(presence);
+        lastNode = presence;
+      }
+
+      const masterGain = offlineCtx.createGain();
+      masterGain.gain.value = 1.06;
+      lastNode.connect(masterGain);
+      masterGain.connect(offlineCtx.destination);
+
+      srcNode.start(0);
+      const renderedBuffer = await offlineCtx.startRendering();
+      return float32ToWavBlob(renderedBuffer.getChannelData(0), outRate);
+    }
+
+    async function rebuildAudioFromCachedPcm() {
+      if (!state.currentRawPcmBase64) return;
+      const speedRate = parseFloat(aiRateSlider.value) || 1.08;
+      const warmTone = dspToggle.checked;
+      const wavBlob = await renderProcessedWavFromPcm(
+        state.currentRawPcmBase64,
+        state.currentRawSampleRate,
+        speedRate,
+        warmTone
+      );
+      if (state.currentAudioUrl) URL.revokeObjectURL(state.currentAudioUrl);
+      state.currentWavBlob = wavBlob;
+      state.currentAudioUrl = URL.createObjectURL(wavBlob);
+      aiAudioPlayer.src = state.currentAudioUrl;
+      aiAudioPlayer.playbackRate = 1.0;
+      downloadBtn.disabled = false;
+      setAudioForMux(wavBlob, `Giọng ${state.selectedAiDisplayName} (${speedRate.toFixed(2)}x)`);
+    }
+
+    async function generateHumanLikeVoice(autoPlayAfter = false) {
+      const text = textInput.value.trim();
+      if (!text) throw new Error('Chưa có lời thoại để đọc.');
+
+      playBtn.disabled = true;
+      playBtnText.textContent = `⏳ Đang thu giọng ${state.selectedAiDisplayName}...`;
+
+      try {
+        const regionPrompt = regionPrompts[state.selectedRegion] || regionPrompts.south;
+        const tonePrompt = tonePrompts[state.selectedTone] || tonePrompts.casual;
+        const speedRate = parseFloat(aiRateSlider.value) || 1.08;
+        const warmTone = dspToggle.checked;
+
+        const humanDirection = `${regionPrompt}
+${tonePrompt}
+Hướng dẫn diễn xuất giọng nói:
+- Nói chuyện tự nhiên như người thật đang quay clip TikTok chia sẻ kinh nghiệm cá nhân, tuyệt đối không lên gân, không đọc theo kiểu phát thanh viên đài truyền hình.
+- Nhấn nhá nhẹ vào các từ khóa đời thường, ngắt nghỉ tự nhiên ở dấu phẩy và dấu chấm như đang lấy hơi thật.
+- Đọc trọn vẹn nội dung sau: "${text}"`;
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: humanDirection }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: state.selectedAiVoice }
+                }
+              }
+            }
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || 'Lỗi tạo giọng AI.');
+
+        const inlineData = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        if (!inlineData?.data) throw new Error('Không nhận được dữ liệu âm thanh.');
+
+        const rateMatch = (inlineData.mimeType || '').match(/rate=(\d+)/);
+        const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+
+        state.currentRawPcmBase64 = inlineData.data;
+        state.currentRawSampleRate = sampleRate;
+
+        const wavBlob = await renderProcessedWavFromPcm(inlineData.data, sampleRate, speedRate, warmTone);
+        if (state.currentAudioUrl) URL.revokeObjectURL(state.currentAudioUrl);
+        state.currentWavBlob = wavBlob;
+        state.currentAudioUrl = URL.createObjectURL(wavBlob);
+
+        aiAudioPlayer.src = state.currentAudioUrl;
+        aiAudioPlayer.playbackRate = 1.0;
+        downloadBtn.disabled = false;
+
+        setAudioForMux(wavBlob, `Giọng ${state.selectedAiDisplayName} (${speedRate.toFixed(2)}x)`);
+
+        if (autoPlayAfter) {
+          await aiAudioPlayer.play();
+        }
+      } finally {
+        playBtn.disabled = false;
+        playBtnText.textContent = `▶ Đọc Lại Giọng ${state.selectedAiDisplayName} & Cập Nhật Clip`;
+      }
+    }
+
+    aiRateSlider.addEventListener('input', () => {
+      document.getElementById('aiRateVal').textContent = `${parseFloat(aiRateSlider.value).toFixed(2)}x`;
+      updateStats();
+    });
+    aiRateSlider.addEventListener('change', () => rebuildAudioFromCachedPcm());
+    dspToggle.addEventListener('change', () => {
+      state.dspEnabled = dspToggle.checked;
+      rebuildAudioFromCachedPcm();
+    });
+    textInput.addEventListener('input', updateStats);
+
+    playBtn.addEventListener('click', async () => {
+      unlockAudioOnGesture();
+      clearError();
+      try {
+        await generateHumanLikeVoice(true);
+        if (muxClips.length > 0 && muxAudioBlob) {
+          await renderMuxedVideo(true);
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!state.currentAudioUrl) return;
+      const a = document.createElement('a');
+      a.href = state.currentAudioUrl;
+      a.download = `Giong-${state.selectedAiDisplayName}-${Date.now()}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+
+    // =========================================================
+    // 4. GHÉP TIẾNG VÀO 1 HOẶC NHIỀU CLIP GỐC & XUẤT FILE
+    // =========================================================
+    function setAudioForMux(blob, labelText) {
+      if (muxAudioUrl) URL.revokeObjectURL(muxAudioUrl);
+      muxAudioBlob = blob;
+      muxAudioUrl = URL.createObjectURL(blob);
+      muxAudioPlayer.src = muxAudioUrl;
+      muxAudioPlayer.playbackRate = 1.0;
+      muxAudioPlayer.load();
+      muxAudioStatus.textContent = `✅ Đã khớp ${labelText}`;
+      muxAudioStatus.className = 'text-[11px] font-bold text-emerald-400';
+      if (muxClips.length > 0) muxPreviewWrapper.classList.remove('hidden');
+    }
+
+    function stopMuxPreview() {
+      isMuxPreviewPlaying = false;
+      muxVideoPlayer.pause();
+      muxAudioPlayer.pause();
+      muxVideoPlayer.onended = null;
+      muxTestPlayBtn.textContent = '▶ Nghe & Xem Thử Clip';
+    }
+
+    muxTestPlayBtn.addEventListener('click', async () => {
+      if (muxClips.length === 0 || !muxAudioUrl) {
+        showError('Vui lòng chọn clip trước.');
+        return;
+      }
+      if (isMuxPreviewPlaying) {
+        stopMuxPreview();
+        return;
+      }
+      clearError();
+      isMuxPreviewPlaying = true;
+      muxTestPlayBtn.textContent = '⏹ Dừng Xem Thử';
+
+      muxPreviewClipIdx = 0;
+      muxVideoPlayer.src = muxClips[0].url;
+      muxVideoPlayer.currentTime = 0;
+      muxAudioPlayer.currentTime = 0;
+      muxVideoPlayer.muted = !muxKeepOrigAudio.checked;
+      muxVideoPlayer.volume = muxKeepOrigAudio.checked ? 0.15 : 0;
+      muxVideoPlayer.loop = false;
+      muxAudioPlayer.playbackRate = 1.0;
+
+      muxVideoPlayer.onended = () => {
+        if (!isMuxPreviewPlaying) return;
+        const nextIdx = muxPreviewClipIdx + 1;
+        if (nextIdx < muxClips.length) {
+          muxPreviewClipIdx = nextIdx;
+          muxVideoPlayer.src = muxClips[muxPreviewClipIdx].url;
+          muxVideoPlayer.currentTime = 0;
+          muxVideoPlayer.play().catch(() => {});
+        } else if (muxLoopVideoToVoice.checked) {
+          muxPreviewClipIdx = 0;
+          muxVideoPlayer.src = muxClips[0].url;
+          muxVideoPlayer.currentTime = 0;
+          muxVideoPlayer.play().catch(() => {});
+        }
+      };
+
+      muxAudioPlayer.onended = () => stopMuxPreview();
+
+      try {
+        await Promise.all([muxVideoPlayer.play(), muxAudioPlayer.play()]);
+      } catch (err) {
+        stopMuxPreview();
+        showError('Không phát được: ' + err.message);
+      }
+    });
+
+    async function renderMuxedVideo(silentAuto = false) {
+      if (muxClips.length === 0 || !muxAudioBlob) {
+        if (!silentAuto) showError('Cần có clip gốc và giọng đọc để xuất file.');
+        return;
+      }
+      stopMuxPreview();
+      clearError();
+
+      muxRenderDownloadBtn.disabled = true;
+      muxExportBox.classList.remove('hidden');
+      muxFinalDownloadBtn.classList.add('hidden');
+      muxExportBar.style.width = '5%';
+      muxExportPct.textContent = '5%';
+      muxExportStatus.textContent = muxClips.length > 1
+        ? `Đang nối ${muxClips.length} clip & ghép tiếng...`
+        : 'Đang chuẩn bị ghép tiếng vào clip gốc...';
+
+      let renderVideo = null;
+      let audioCtx = null;
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        const arrayBuf = await muxAudioBlob.arrayBuffer();
+        const decodedAudio = await audioCtx.decodeAudioData(arrayBuf);
+        const voiceDur = decodedAudio.duration;
+
+        renderVideo = document.createElement('video');
+        renderVideo.playsInline = true;
+        renderVideo.preload = 'auto';
+        renderVideo.muted = !muxKeepOrigAudio.checked;
+        renderVideo.volume = muxKeepOrigAudio.checked ? 0.15 : 0;
+        renderVideo.loop = false;
+
+        let activeClipIdx = 0;
+        renderVideo.src = muxClips[0].url;
+
+        await new Promise((res, rej) => {
+          renderVideo.onloadedmetadata = res;
+          renderVideo.onerror = () => rej(new Error('Không đọc được video gốc.'));
+        });
+
+        const totalVidDur = muxTotalVideoDuration || voiceDur;
+        const totalDuration = muxLoopVideoToVoice.checked ? voiceDur : Math.min(voiceDur, totalVidDur);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = muxClips[0].width || 1080;
+        canvas.height = muxClips[0].height || 1920;
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        const dest = audioCtx.createMediaStreamDestination();
+        const voiceSource = audioCtx.createBufferSource();
+        voiceSource.buffer = decodedAudio;
+        voiceSource.playbackRate.value = 1.0;
+        voiceSource.connect(dest);
+
+        if (muxKeepOrigAudio.checked && renderVideo.captureStream) {
+          try {
+            const vidStream = renderVideo.captureStream();
+            if (vidStream.getAudioTracks().length > 0) {
+              const origSrc = audioCtx.createMediaStreamSource(vidStream);
+              const origGain = audioCtx.createGain();
+              origGain.gain.value = 0.15;
+              origSrc.connect(origGain);
+              origGain.connect(dest);
+            }
+          } catch (e) {}
+        }
+
+        const stream = canvas.captureStream(60);
+        dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+
+        const origBitrate = (muxTotalVideoSizeBytes > 0 && totalVidDur > 0)
+          ? Math.round((muxTotalVideoSizeBytes * 8) / totalVidDur)
+          : 10000000;
+        const clampedOrigBitrate = Math.max(7000000, Math.min(15000000, origBitrate));
+        const targetBitrate = muxBitrateSelect.value === 'auto_match'
+          ? clampedOrigBitrate
+          : (parseInt(muxBitrateSelect.value, 10) || clampedOrigBitrate);
+
+        const mimeTypes = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+        const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        const recorder = new MediaRecorder(stream, chosenMime
+          ? { mimeType: chosenMime, videoBitsPerSecond: targetBitrate }
+          : { videoBitsPerSecond: targetBitrate });
+
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        const exportDone = new Promise(resolve => {
+          recorder.onstop = () => resolve();
+        });
+
+        let finished = false;
+        let isSwitchingClip = false;
+
+        renderVideo.onended = async () => {
+          if (finished || isSwitchingClip) return;
+          const nextIdx = activeClipIdx + 1;
+          if (nextIdx < muxClips.length) {
+            isSwitchingClip = true;
+            activeClipIdx = nextIdx;
+            renderVideo.src = muxClips[activeClipIdx].url;
+            renderVideo.currentTime = 0;
+            try { await renderVideo.play(); } catch (e) {}
+            isSwitchingClip = false;
+          } else if (muxLoopVideoToVoice.checked) {
+            isSwitchingClip = true;
+            activeClipIdx = 0;
+            renderVideo.src = muxClips[0].url;
+            renderVideo.currentTime = 0;
+            try { await renderVideo.play(); } catch (e) {}
+            isSwitchingClip = false;
+          }
+        };
+
+        renderVideo.currentTime = 0;
+        await renderVideo.play();
+        recorder.start(250);
+        voiceSource.start(0);
+
+        const startT = audioCtx.currentTime;
+        let lastPctUpdate = 0;
+
+        const finishExport = () => {
+          if (finished) return;
+          finished = true;
+          try { renderVideo.pause(); } catch (e) {}
+          try { voiceSource.stop(); } catch (e) {}
+          if (recorder.state !== 'inactive') {
+            try { recorder.stop(); } catch (e) {}
+          }
+        };
+
+        const drawLoop = () => {
+          if (finished) return;
+          const elapsed = audioCtx.currentTime - startT;
+          if (renderVideo.readyState >= 2) {
+            const vw = renderVideo.videoWidth || canvas.width;
+            const vh = renderVideo.videoHeight || canvas.height;
+            const scale = Math.max(canvas.width / vw, canvas.height / vh);
+            const dw = vw * scale;
+            const dh = vh * scale;
+            const dx = (canvas.width - dw) / 2;
+            const dy = (canvas.height - dh) / 2;
+            ctx.drawImage(renderVideo, dx, dy, dw, dh);
+          }
+
+          const now = performance.now();
+          if (now - lastPctUpdate > 200) {
+            lastPctUpdate = now;
+            const pct = Math.min(99, Math.max(5, Math.round((elapsed / totalDuration) * 100)));
+            muxExportBar.style.width = `${pct}%`;
+            muxExportPct.textContent = `${pct}%`;
+          }
+
+          if (elapsed >= totalDuration) {
+            finishExport();
+            return;
+          }
+          requestAnimationFrame(drawLoop);
+        };
+        requestAnimationFrame(drawLoop);
+
+        setTimeout(finishExport, (totalDuration + 1.5) * 1000);
+        await exportDone;
+
+        const ext = chosenMime.includes('mp4') ? 'mp4' : 'webm';
+        const outBlob = new Blob(chunks, { type: chosenMime || 'video/mp4' });
+        if (muxRenderedVideoUrl) URL.revokeObjectURL(muxRenderedVideoUrl);
+        muxRenderedVideoUrl = URL.createObjectURL(outBlob);
+
+        const outSizeMb = (outBlob.size / (1024 * 1024)).toFixed(1);
+        muxExportBar.style.width = '100%';
+        muxExportPct.textContent = '100%';
+        muxExportStatus.textContent = `✅ Xong! (${outSizeMb} MB • Giữ nguyên độ nét gốc)`;
+        muxFinalDownloadBtn.href = muxRenderedVideoUrl;
+        muxFinalDownloadBtn.download = `Clip-Giong-Adam-${Date.now()}.${ext}`;
+        muxFinalDownloadBtn.textContent = `⬇ TẢI CLIP VỀ MÁY NGAY (${outSizeMb} MB)`;
+        muxFinalDownloadBtn.classList.remove('hidden');
+      } catch (err) {
+        showError('Lỗi xuất video: ' + err.message);
+        muxExportBox.classList.add('hidden');
+      } finally {
+        if (audioCtx && audioCtx.state !== 'closed') {
+          try { await audioCtx.close(); } catch (e) {}
+        }
+        muxRenderDownloadBtn.disabled = false;
+      }
+    }
+
+    muxRenderDownloadBtn.addEventListener('click', () => {
+      unlockAudioOnGesture();
+      renderMuxedVideo(false);
+    });
+
+    // Init
+    renderAiVoiceGrid();
+    updateStats();
+  </script>
+</body>
+</html>
